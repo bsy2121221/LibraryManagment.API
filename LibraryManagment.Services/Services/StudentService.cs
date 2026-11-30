@@ -18,6 +18,7 @@ namespace LibraryManagement.Services.Services
         private readonly IPaymentRepository _paymentRepository;
         private readonly IFeeRepository _feeRepository;
         private readonly IRefreshTokenRepository _refreshTokenRepository;
+        private readonly IProfileService _profileService;
         private readonly IPasswordHasher _passwordHasher;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<StudentService> _logger;
@@ -28,6 +29,7 @@ namespace LibraryManagement.Services.Services
             IPaymentRepository paymentRepository,
             IFeeRepository feeRepository,
             IRefreshTokenRepository refreshTokenRepository,
+            IProfileService profileService,
             IPasswordHasher passwordHasher,
             TimeProvider timeProvider,
             ILogger<StudentService> logger)
@@ -37,6 +39,7 @@ namespace LibraryManagement.Services.Services
             _paymentRepository = paymentRepository;
             _feeRepository = feeRepository;
             _refreshTokenRepository = refreshTokenRepository;
+            _profileService = profileService;
             _passwordHasher = passwordHasher;
             _timeProvider = timeProvider;
             _logger = logger;
@@ -94,6 +97,7 @@ namespace LibraryManagement.Services.Services
         public async Task<StudentDetailDto> UpdateAsync(int adminUserId, int studentId, UpdateStudentRequest request, CancellationToken cancellationToken = default)
         {
             var current = await GetStudentOrThrowAsync(studentId, cancellationToken);
+            var joinDate = request.JoinDate!.Value;
 
             var updated = new User
             {
@@ -103,7 +107,9 @@ namespace LibraryManagement.Services.Services
                 Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
                 Gender = request.Gender,
                 Address = request.Address.Trim(),
-                IsActive = request.IsActive
+                IsActive = request.IsActive,
+                // Keep the existing time-of-day; only the calendar date (join date) is admin-editable
+                CreatedAt = joinDate.ToDateTime(TimeOnly.FromDateTime(current.CreatedAt), DateTimeKind.Utc)
             };
             await _userRepository.UpdateProfileAsync(updated, cancellationToken);
 
@@ -114,6 +120,27 @@ namespace LibraryManagement.Services.Services
             }
 
             _logger.LogInformation("Admin {AdminUserId} updated student {StudentId} (active: {IsActive})", adminUserId, studentId, updated.IsActive);
+            return await GetDetailAsync(studentId, cancellationToken);
+        }
+
+        public async Task<StudentDetailDto> UpdateBookingDatesAsync(int adminUserId, int studentId, UpdateBookingDatesRequest request, CancellationToken cancellationToken = default)
+        {
+            await GetStudentOrThrowAsync(studentId, cancellationToken);
+            var startDate = request.StartDate!.Value;
+            if (request.EndDate is { } end && end < startDate)
+            {
+                throw new BadRequestException("The fee end date must be on or after the fee start date.");
+            }
+
+            await _bookingRepository.UpdateDatesAsync(studentId, startDate, request.EndDate, cancellationToken);
+            _logger.LogInformation("Admin {AdminUserId} updated booking dates for student {StudentId}: {StartDate}..{EndDate}",
+                adminUserId, studentId, startDate, request.EndDate);
+            return await GetDetailAsync(studentId, cancellationToken);
+        }
+
+        public async Task<StudentDetailDto> UploadPhotoAsync(int adminUserId, int studentId, Stream content, string fileName, long length, CancellationToken cancellationToken = default)
+        {
+            await _profileService.UploadPhotoAsync(adminUserId, studentId, content, fileName, length, cancellationToken);
             return await GetDetailAsync(studentId, cancellationToken);
         }
 

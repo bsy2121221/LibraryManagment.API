@@ -110,5 +110,25 @@ namespace LibraryManagement.DataAccess.Repositories
                 throw appException;
             }
         }
+
+        public async Task<FeeInvoiceDetails> UpdatePeriodAsync(int invoiceId, DateOnly periodStart, DateOnly periodEnd, CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            try
+            {
+                return await connection.QuerySingleAsync<FeeInvoiceDetails>(new CommandDefinition(
+                    "dbo.usp_FeeInvoice_UpdatePeriod", new { InvoiceId = invoiceId, PeriodStart = periodStart, PeriodEnd = periodEnd },
+                    commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            }
+            catch (SqlException ex) when (ex.IsUniqueViolation())
+            {
+                throw new LibraryManagement.Models.Exceptions.ConflictException(
+                    "This student already has a fee starting on that date. Choose a different period start.");
+            }
+            catch (SqlException ex) when (ex.ToAppException() is { } appException)
+            {
+                throw appException;
+            }
+        }
     }
 }

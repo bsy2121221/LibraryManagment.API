@@ -17,5 +17,6 @@ namespace LibraryManagement.DataAccess.IRepositories
         Task<int> CreateByAdminAsync(int bookingId, DateOnly periodStart, DateOnly periodEnd, decimal amount, DateOnly dueDate,
             bool paidAtDesk, string? note, int adminUserId, string currency, CancellationToken cancellationToken = default);
         Task MarkPaidAsync(int invoiceId, int adminUserId, string? note, string currency, CancellationToken cancellationToken = default);
+        Task<FeeInvoiceDetails> UpdatePeriodAsync(int invoiceId, DateOnly periodStart, DateOnly periodEnd, CancellationToken cancellationToken = default);
     }
 }

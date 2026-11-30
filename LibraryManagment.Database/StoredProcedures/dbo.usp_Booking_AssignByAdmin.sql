@@ -1,7 +1,7 @@
 /*
 Admin gives a seat to a student directly (walk-in), without the online hold and payment.
   - Creates an Active booking from @StartDate; the next period starts one month later.
-  - Creates the first month's invoice: Paid (recorded as a desk payment) when @PaidAtDesk = 1, otherwise Due on @StartDate.
+  - Creates the first month's invoice: Paid (recorded as a desk payment) when @PaidAtDesk = 1, otherwise Due on period end.
   - Queues the "seat assigned" messages.
 Returns the booking Id.
 Errors: 50400 not allowed, 50404 seat/student not found, 50409 seat taken / student already has a seat
@@ -22,7 +22,8 @@ BEGIN
 
     DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
     DECLARE @UserGender TINYINT, @UserActive BIT, @SectionGender TINYINT, @Label NVARCHAR(20), @Message NVARCHAR(2048);
-    DECLARE @BookingId INT, @InvoiceId INT, @NextPeriodStart DATE = DATEADD(MONTH, 1, @StartDate), @Data NVARCHAR(MAX), @FeeNote NVARCHAR(200);
+    DECLARE @BookingId INT, @InvoiceId INT, @NextPeriodStart DATE = DATEADD(MONTH, 1, @StartDate);
+    DECLARE @PeriodEnd DATE = DATEADD(DAY, -1, @NextPeriodStart), @Data NVARCHAR(MAX), @FeeNote NVARCHAR(200);
 
     SELECT @UserGender = Gender, @UserActive = IsActive FROM dbo.Users WHERE Id = @UserId AND Role = 2;
     IF @UserGender IS NULL
@@ -65,7 +66,7 @@ BEGIN
     SET @BookingId = SCOPE_IDENTITY();
 
     INSERT INTO dbo.FeeInvoices (UserId, BookingId, PeriodStart, PeriodEnd, Amount, DueDate, Status, PaidAt)
-    VALUES (@UserId, @BookingId, @StartDate, DATEADD(DAY, -1, @NextPeriodStart), @Amount, @StartDate,
+    VALUES (@UserId, @BookingId, @StartDate, @PeriodEnd, @Amount, @PeriodEnd,
             IIF(@PaidAtDesk = 1, 2, 1), IIF(@PaidAtDesk = 1, @Now, NULL));
     SET @InvoiceId = SCOPE_IDENTITY();
 
@@ -79,7 +80,7 @@ BEGIN
 
     SET @FeeNote = IIF(@PaidAtDesk = 1,
                        CONCAT(N'Fee of Rs.', FORMAT(@Amount, '0.##'), N' received.'),
-                       CONCAT(N'Fee of Rs.', FORMAT(@Amount, '0.##'), N' is due on ', CONVERT(VARCHAR(11), @StartDate, 106), N'.'));
+                       CONCAT(N'Fee of Rs.', FORMAT(@Amount, '0.##'), N' is due on ', CONVERT(VARCHAR(11), @PeriodEnd, 106), N'.'));
     SET @Data = (SELECT d.SeatLabel                              AS Seat,
                         d.SectionName                            AS Section,
                         FORMAT(@Amount, '0.##')                  AS Amount,

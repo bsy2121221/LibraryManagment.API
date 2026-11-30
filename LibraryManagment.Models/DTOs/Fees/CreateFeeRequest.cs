@@ -18,7 +18,7 @@ namespace LibraryManagement.Models.DTOs.Fees
         [Range(typeof(decimal), "1", "100000")]
         public decimal? Amount { get; set; }
 
-        // Defaults to PeriodStart
+        // Defaults to PeriodEnd (calendar-month aware when PeriodEnd is also defaulted)
         public DateOnly? DueDate { get; set; }
 
         public bool PaidAtDesk { get; set; }

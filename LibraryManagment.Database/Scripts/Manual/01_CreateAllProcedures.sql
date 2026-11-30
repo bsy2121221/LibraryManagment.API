@@ -143,6 +143,10 @@ DROP PROCEDURE IF EXISTS dbo.usp_Booking_MoveSeat;
 GO
 :r $(DbProjectPath)\StoredProcedures\dbo.usp_Booking_MoveSeat.sql
 GO
+DROP PROCEDURE IF EXISTS dbo.usp_Booking_UpdateDates;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_Booking_UpdateDates.sql
+GO
 
 -- Payments
 DROP PROCEDURE IF EXISTS dbo.usp_Payment_Create;
@@ -166,6 +170,14 @@ GO
 DROP PROCEDURE IF EXISTS dbo.usp_User_UpdateProfile;
 GO
 :r $(DbProjectPath)\StoredProcedures\dbo.usp_User_UpdateProfile.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_User_UpdateOwnProfile;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_User_UpdateOwnProfile.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_User_SetPhotoUrl;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_User_SetPhotoUrl.sql
 GO
 DROP PROCEDURE IF EXISTS dbo.usp_User_UpdatePassword;
 GO
@@ -256,6 +268,10 @@ GO
 DROP PROCEDURE IF EXISTS dbo.usp_FeeInvoice_MarkPaid;
 GO
 :r $(DbProjectPath)\StoredProcedures\dbo.usp_FeeInvoice_MarkPaid.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_FeeInvoice_UpdatePeriod;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_FeeInvoice_UpdatePeriod.sql
 GO
 
 -- Walk-in students: admin registers, assigns a seat, adds fees

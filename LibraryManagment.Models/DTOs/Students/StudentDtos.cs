@@ -49,6 +49,7 @@ namespace LibraryManagement.Models.DTOs.Students
         public Gender? Gender { get; set; }
         public string? Address { get; set; }
         public bool IsActive { get; set; }
+        public string? PhotoUrl { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
 
@@ -61,6 +62,7 @@ namespace LibraryManagement.Models.DTOs.Students
             Gender = u.Gender,
             Address = u.Address,
             IsActive = u.IsActive,
+            PhotoUrl = u.PhotoUrl,
             CreatedAt = u.CreatedAt,
             UpdatedAt = u.UpdatedAt
         };
@@ -139,11 +141,37 @@ namespace LibraryManagement.Models.DTOs.Students
         public string Address { get; set; } = string.Empty;
 
         public bool IsActive { get; set; } = true;
+
+        // Join date (maps to Users.CreatedAt). Required so the admin always sends an explicit date.
+        [Required]
+        public DateOnly? JoinDate { get; set; }
     }
 
     public class ResetPasswordRequest
     {
         [Required, StringLength(100, MinimumLength = 8)]
         public string NewPassword { get; set; } = string.Empty;
+    }
+
+    // Admin edits fee start / fee end on the student's current Active booking
+    public class UpdateBookingDatesRequest
+    {
+        [Required]
+        public DateOnly? StartDate { get; set; }
+
+        public DateOnly? EndDate { get; set; }
+    }
+
+    // Student updates their own profile (mobile + gender are admin-only)
+    public class UpdateOwnProfileRequest
+    {
+        [Required, StringLength(150, MinimumLength = 2)]
+        public string FullName { get; set; } = string.Empty;
+
+        [EmailAddress, StringLength(256)]
+        public string? Email { get; set; }
+
+        [Required, StringLength(500, MinimumLength = 5)]
+        public string Address { get; set; } = string.Empty;
     }
 }

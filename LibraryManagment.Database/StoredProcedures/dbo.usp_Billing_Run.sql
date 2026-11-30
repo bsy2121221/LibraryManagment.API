@@ -47,12 +47,14 @@ BEGIN
 
     INSERT INTO dbo.FeeInvoices (UserId, BookingId, PeriodStart, PeriodEnd, Amount, DueDate, Status)
     OUTPUT inserted.BookingId INTO @New
-    SELECT b.UserId, b.Id, b.NextDueDate, DATEADD(DAY, -1, p.NextPeriodStart), @MonthlyFee, b.NextDueDate, 1
+    SELECT b.UserId, b.Id, b.NextDueDate, DATEADD(DAY, -1, p.NextPeriodStart), @MonthlyFee,
+           DATEADD(DAY, -1, p.NextPeriodStart), 1
     FROM dbo.Bookings b WITH (UPDLOCK)
     CROSS APPLY (SELECT DATEADD(MONTH, DATEDIFF(MONTH, b.StartDate, b.NextDueDate) + 1, b.StartDate) AS NextPeriodStart) p
     WHERE b.Status = 2
       AND b.StartDate IS NOT NULL
       AND b.NextDueDate IS NOT NULL
+      AND (b.EndDate IS NULL OR b.NextDueDate <= b.EndDate)
       AND DATEADD(DAY, -@InvoiceDaysBefore, b.NextDueDate) <= @Today
       AND NOT EXISTS (SELECT 1 FROM dbo.FeeInvoices i WHERE i.BookingId = b.Id AND i.PeriodStart = b.NextDueDate);
 

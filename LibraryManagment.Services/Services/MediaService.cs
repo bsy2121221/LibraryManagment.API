@@ -49,7 +49,7 @@ namespace LibraryManagement.Services.Services
 
             var storedFileName = $"{Guid.NewGuid():N}{format.Extension}";
             buffer.Position = 0;
-            var url = await _storage.SaveAsync(buffer, storedFileName, format.ContentType, cancellationToken);
+            var url = await _storage.SaveAsync(buffer, storedFileName, cancellationToken);
 
             try
             {

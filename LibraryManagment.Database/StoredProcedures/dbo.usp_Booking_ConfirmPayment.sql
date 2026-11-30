@@ -110,7 +110,8 @@ BEGIN
         WHERE Id = @BookingId;
 
         INSERT INTO dbo.FeeInvoices (UserId, BookingId, PeriodStart, PeriodEnd, Amount, DueDate, Status, PaidAt)
-        VALUES (@UserId, @BookingId, @Today, DATEADD(DAY, -1, DATEADD(MONTH, 1, @Today)), @Amount, @Today, 2, @Now);
+        VALUES (@UserId, @BookingId, @Today, DATEADD(DAY, -1, DATEADD(MONTH, 1, @Today)), @Amount,
+                DATEADD(DAY, -1, DATEADD(MONTH, 1, @Today)), 2, @Now);
         SET @InvoiceId = SCOPE_IDENTITY();
 
         UPDATE dbo.Payments

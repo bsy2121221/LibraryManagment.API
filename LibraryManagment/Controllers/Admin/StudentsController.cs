@@ -2,6 +2,7 @@ using LibraryManagement.Auth.Extensions;
 using LibraryManagement.Models.DTOs.Bookings;
 using LibraryManagement.Models.DTOs.Students;
 using LibraryManagement.Models.Enums;
+using LibraryManagement.Models.Exceptions;
 using LibraryManagement.Services.IServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -57,6 +58,26 @@ namespace LibraryManagement.API.Controllers.Admin
         public async Task<ActionResult<StudentDetailDto>> Update(int id, UpdateStudentRequest request, CancellationToken cancellationToken)
         {
             return Ok(await _studentService.UpdateAsync(User.GetUserId(), id, request, cancellationToken));
+        }
+
+        // Fee start / fee end on the current Active booking
+        [HttpPut("{id:int}/booking-dates")]
+        public async Task<ActionResult<StudentDetailDto>> UpdateBookingDates(int id, UpdateBookingDatesRequest request, CancellationToken cancellationToken)
+        {
+            return Ok(await _studentService.UpdateBookingDatesAsync(User.GetUserId(), id, request, cancellationToken));
+        }
+
+        [HttpPost("{id:int}/photo")]
+        [RequestSizeLimit(6 * 1024 * 1024)]
+        public async Task<ActionResult<StudentDetailDto>> UploadPhoto(int id, IFormFile? file, CancellationToken cancellationToken)
+        {
+            if (file is null || file.Length == 0)
+            {
+                throw new BadRequestException("Choose an image to upload.");
+            }
+
+            await using var stream = file.OpenReadStream();
+            return Ok(await _studentService.UploadPhotoAsync(User.GetUserId(), id, stream, file.FileName, file.Length, cancellationToken));
         }
 
         // Sets a new password and logs the student out everywhere

@@ -123,7 +123,8 @@ namespace LibraryManagement.DataAccess.Repositories
                 user.Email,
                 user.Gender,
                 user.Address,
-                user.IsActive
+                user.IsActive,
+                user.CreatedAt
             };
 
             using var connection = _dbContext.CreateConnection();
@@ -136,6 +137,44 @@ namespace LibraryManagement.DataAccess.Repositories
             catch (SqlException ex) when (ex.IsUniqueViolation())
             {
                 throw new ConflictException("This mobile number is already used by another account.");
+            }
+            catch (SqlException ex) when (ex.ToAppException() is { } appException)
+            {
+                throw appException;
+            }
+        }
+
+        public async Task UpdateOwnProfileAsync(User user, CancellationToken cancellationToken = default)
+        {
+            var parameters = new
+            {
+                user.Id,
+                user.FullName,
+                user.Email,
+                user.Address
+            };
+
+            using var connection = _dbContext.CreateConnection();
+            try
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "dbo.usp_User_UpdateOwnProfile", parameters,
+                    commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            }
+            catch (SqlException ex) when (ex.ToAppException() is { } appException)
+            {
+                throw appException;
+            }
+        }
+
+        public async Task<string?> SetPhotoUrlAsync(int userId, string? photoUrl, CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            try
+            {
+                return await connection.ExecuteScalarAsync<string?>(new CommandDefinition(
+                    "dbo.usp_User_SetPhotoUrl", new { Id = userId, PhotoUrl = photoUrl },
+                    commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
             }
             catch (SqlException ex) when (ex.ToAppException() is { } appException)
             {

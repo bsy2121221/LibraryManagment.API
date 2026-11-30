@@ -101,7 +101,7 @@ namespace LibraryManagement.Services.Services
 
             var periodStart = request.PeriodStart!.Value;
             var periodEnd = request.PeriodEnd ?? periodStart.AddMonths(1).AddDays(-1);
-            var dueDate = request.DueDate ?? periodStart;
+            var dueDate = request.DueDate ?? periodEnd;
             var today = LibraryClock.Today(_timeProvider);
 
             if (periodEnd < periodStart)
@@ -137,6 +137,31 @@ namespace LibraryManagement.Services.Services
 
             var invoice = await _feeRepository.GetByIdAsync(invoiceId, cancellationToken)
                 ?? throw new NotFoundException("Fee not found.");
+            return FeeInvoiceDto.FromEntity(invoice);
+        }
+
+        public async Task<FeeInvoiceDto> UpdatePeriodAsync(int adminUserId, int invoiceId, UpdateFeePeriodRequest request, CancellationToken cancellationToken = default)
+        {
+            var periodStart = request.PeriodStart!.Value;
+            var periodEnd = request.PeriodEnd!.Value;
+            var today = LibraryClock.Today(_timeProvider);
+
+            if (periodEnd < periodStart)
+            {
+                throw new BadRequestException("The period end must be on or after the period start.");
+            }
+            if (periodEnd > periodStart.AddYears(1))
+            {
+                throw new BadRequestException("A fee can cover at most one year.");
+            }
+            if (periodStart < today.AddYears(-2) || periodStart > today.AddYears(1))
+            {
+                throw new BadRequestException("The period must start within the last two years and at most one year ahead.");
+            }
+
+            var invoice = await _feeRepository.UpdatePeriodAsync(invoiceId, periodStart, periodEnd, cancellationToken);
+            _logger.LogInformation("Admin {AdminUserId} updated fee {InvoiceId} period to {PeriodStart}..{PeriodEnd}",
+                adminUserId, invoiceId, periodStart, periodEnd);
             return FeeInvoiceDto.FromEntity(invoice);
         }
     }

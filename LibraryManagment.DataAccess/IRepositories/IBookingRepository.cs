@@ -23,5 +23,6 @@ namespace LibraryManagement.DataAccess.IRepositories
         Task ReleaseAsync(int bookingId, int adminUserId, string reason, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<SeatChangeEntry>> GetSeatHistoryByUserAsync(int userId, CancellationToken cancellationToken = default);
         Task MoveSeatAsync(int bookingId, int toSeatId, int adminUserId, string? reason, CancellationToken cancellationToken = default);
+        Task<BookingDetails> UpdateDatesAsync(int userId, DateOnly startDate, DateOnly? endDate, CancellationToken cancellationToken = default);
     }
 }

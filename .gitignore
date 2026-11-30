@@ -29,3 +29,6 @@ obj/
 **/appsettings.json
 **/appsettings.*.json
 !**/appsettings.*.json.example
+.env
+.env.*
+!.env.example

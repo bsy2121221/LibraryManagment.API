@@ -7,7 +7,22 @@ using Microsoft.OpenApi;
 using Serilog;
 using System.Text.Json.Serialization;
 
+// Load RAZORPAY_* (and other) values from .env before configuration is built.
+foreach (var envPath in new[]
+{
+    Path.Combine(Directory.GetCurrentDirectory(), ".env"),
+    Path.Combine(Directory.GetCurrentDirectory(), "..", ".env"),
+    // bin/Debug/netX.0 -> project -> solution (LibraryManagment_API/.env)
+    Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".env")),
+})
+{
+    LoadDotEnv(envPath);
+}
+
 var builder = WebApplication.CreateBuilder(args);
+
+// Prefer RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET env vars over empty appsettings placeholders
+ApplyRazorpayEnvOverrides(builder.Configuration);
 
 builder.Host.UseSerilog((context, services, logger) => logger
     .ReadFrom.Configuration(context.Configuration)
@@ -109,3 +124,61 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static void LoadDotEnv(string path)
+{
+    if (!File.Exists(path))
+    {
+        return;
+    }
+
+    foreach (var raw in File.ReadAllLines(path))
+    {
+        var line = raw.Trim();
+        if (line.Length == 0 || line.StartsWith('#'))
+        {
+            continue;
+        }
+
+        var separator = line.IndexOf('=');
+        if (separator <= 0)
+        {
+            continue;
+        }
+
+        var key = line[..separator].Trim();
+        var value = line[(separator + 1)..].Trim().Trim('"').Trim('\'');
+        if (key.Length == 0)
+        {
+            continue;
+        }
+
+        // Do not overwrite values already set in the process / hosting environment
+        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key)))
+        {
+            Environment.SetEnvironmentVariable(key, value);
+        }
+    }
+}
+
+static void ApplyRazorpayEnvOverrides(ConfigurationManager configuration)
+{
+    var overrides = new Dictionary<string, string?>();
+    var keyId = Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID");
+    var keySecret = Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET");
+
+    if (!string.IsNullOrWhiteSpace(keyId))
+    {
+        overrides["Payment:Razorpay:KeyId"] = keyId;
+    }
+
+    if (!string.IsNullOrWhiteSpace(keySecret))
+    {
+        overrides["Payment:Razorpay:KeySecret"] = keySecret;
+    }
+
+    if (overrides.Count > 0)
+    {
+        configuration.AddInMemoryCollection(overrides);
+    }
+}

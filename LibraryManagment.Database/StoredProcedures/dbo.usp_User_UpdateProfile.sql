@@ -1,16 +1,17 @@
--- Admin edits a student's details.
+-- Admin edits a student's details (including join date = CreatedAt).
 -- A student who holds or occupies a seat cannot change gender (the section is for one gender) or be deactivated;
 -- release or move the seat first. A duplicate mobile raises the unique index error 2601.
 -- Queues "profile updated" (listing what changed) and "account deactivated / reactivated" messages.
 -- Errors: 50404 not found, 50409 seated
 CREATE PROCEDURE dbo.usp_User_UpdateProfile
-    @Id       INT,
-    @FullName NVARCHAR(150),
-    @Mobile   VARCHAR(15),
-    @Email    NVARCHAR(256),
-    @Gender   TINYINT,
-    @Address  NVARCHAR(500),
-    @IsActive BIT
+    @Id        INT,
+    @FullName  NVARCHAR(150),
+    @Mobile    VARCHAR(15),
+    @Email     NVARCHAR(256),
+    @Gender    TINYINT,
+    @Address   NVARCHAR(500),
+    @IsActive  BIT,
+    @CreatedAt DATETIME2(0)
 AS
 BEGIN
     SET NOCOUNT ON;
@@ -19,12 +20,14 @@ BEGIN
     DECLARE @Now DATETIME2(0) = SYSUTCDATETIME();
     DECLARE @CurrentGender TINYINT, @CurrentIsActive BIT;
     DECLARE @CurFullName NVARCHAR(150), @CurMobile VARCHAR(15), @CurEmail NVARCHAR(256), @CurAddress NVARCHAR(500);
+    DECLARE @CurCreatedAt DATETIME2(0);
     DECLARE @Changes NVARCHAR(400), @Data NVARCHAR(MAX);
 
     BEGIN TRANSACTION;
 
     SELECT @CurrentGender = Gender, @CurrentIsActive = IsActive,
-           @CurFullName = FullName, @CurMobile = Mobile, @CurEmail = Email, @CurAddress = Address
+           @CurFullName = FullName, @CurMobile = Mobile, @CurEmail = Email, @CurAddress = Address,
+           @CurCreatedAt = CreatedAt
     FROM dbo.Users WITH (UPDLOCK, HOLDLOCK)
     WHERE Id = @Id AND Role = 2;
 
@@ -43,6 +46,7 @@ BEGIN
         Gender = @Gender,
         Address = @Address,
         IsActive = @IsActive,
+        CreatedAt = @CreatedAt,
         UpdatedAt = @Now
     WHERE Id = @Id;
 
@@ -52,7 +56,8 @@ BEGIN
         IIF(@Mobile <> @CurMobile, N'mobile number', NULL),
         IIF(ISNULL(@Email, N'') COLLATE Latin1_General_CS_AS <> ISNULL(@CurEmail, N''), N'email', NULL),
         IIF(@Gender <> @CurrentGender, N'gender', NULL),
-        IIF(ISNULL(@Address, N'') COLLATE Latin1_General_CS_AS <> ISNULL(@CurAddress, N''), N'address', NULL));
+        IIF(ISNULL(@Address, N'') COLLATE Latin1_General_CS_AS <> ISNULL(@CurAddress, N''), N'address', NULL),
+        IIF(CAST(@CreatedAt AS DATE) <> CAST(@CurCreatedAt AS DATE), N'join date', NULL));
 
     IF @Changes <> N''
     BEGIN

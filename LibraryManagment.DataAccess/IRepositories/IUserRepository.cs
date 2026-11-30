@@ -14,6 +14,8 @@ namespace LibraryManagement.DataAccess.IRepositories
         Task<IReadOnlyList<StudentSummary>> GetStudentsForAdminAsync(string? search, bool? isActive, bool? hasSeat, CancellationToken cancellationToken = default);
         Task<int> CreateByAdminAsync(User user, CancellationToken cancellationToken = default);
         Task UpdateProfileAsync(User user, CancellationToken cancellationToken = default);
+        Task UpdateOwnProfileAsync(User user, CancellationToken cancellationToken = default);
+        Task<string?> SetPhotoUrlAsync(int userId, string? photoUrl, CancellationToken cancellationToken = default);
         Task UpdatePasswordAsync(int userId, string passwordHash, CancellationToken cancellationToken = default);
     }
 }

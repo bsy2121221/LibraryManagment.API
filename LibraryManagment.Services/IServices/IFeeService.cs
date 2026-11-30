@@ -15,5 +15,6 @@ namespace LibraryManagement.Services.IServices
         Task<IReadOnlyList<FeeInvoiceDto>> GetAllAsync(InvoiceStatus? status, string? search, CancellationToken cancellationToken = default);
         Task<FeeInvoiceDto> CreateAsync(int adminUserId, CreateFeeRequest request, CancellationToken cancellationToken = default);
         Task<FeeInvoiceDto> MarkPaidAsync(int adminUserId, int invoiceId, string? note, CancellationToken cancellationToken = default);
+        Task<FeeInvoiceDto> UpdatePeriodAsync(int adminUserId, int invoiceId, UpdateFeePeriodRequest request, CancellationToken cancellationToken = default);
     }
 }

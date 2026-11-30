@@ -1,6 +1,8 @@
+using LibraryManagement.Models.Exceptions;
 using LibraryManagement.Models.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -11,10 +13,12 @@ namespace LibraryManagement.Services.Payments
 {
     // Razorpay Orders API + signature checks. https://razorpay.com/docs/payments/server-integration/
     // Turn it on with "Payment": { "Provider": "Razorpay", "Razorpay": { KeyId, KeySecret, WebhookSecret } }.
+    // Credentials may also come from RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET (.env).
     // UPI is offered by Razorpay Checkout automatically when it is enabled on the Razorpay account.
     public class RazorpayPaymentGateway : IPaymentGateway
     {
         public const string BaseUrl = "https://api.razorpay.com/v1/";
+        public const long MinimumAmountInPaise = 100;
 
         private readonly HttpClient _httpClient;
         private readonly RazorpayOptions _options;
@@ -37,6 +41,11 @@ namespace LibraryManagement.Services.Payments
         public async Task<GatewayOrder> CreateOrderAsync(long amountInPaise, string currency, string receipt,
             IDictionary<string, string> notes, CancellationToken cancellationToken = default)
         {
+            if (amountInPaise < MinimumAmountInPaise)
+            {
+                throw new BadRequestException($"Payment amount must be at least {MinimumAmountInPaise} paise.");
+            }
+
             var request = new RazorpayOrderRequest(amountInPaise, currency, receipt, notes);
             using var response = await _httpClient.PostAsJsonAsync("orders", request, cancellationToken);
 
@@ -44,6 +53,12 @@ namespace LibraryManagement.Services.Payments
             {
                 var body = await response.Content.ReadAsStringAsync(cancellationToken);
                 _logger.LogError("Razorpay order creation failed with {StatusCode}: {Body}", (int)response.StatusCode, body);
+
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    throw new UnauthorizedException("Razorpay authentication failed. Check RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET.");
+                }
+
                 throw new InvalidOperationException($"Razorpay order creation failed ({(int)response.StatusCode}).");
             }
 

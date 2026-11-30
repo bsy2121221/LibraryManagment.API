@@ -12,6 +12,8 @@ namespace LibraryManagement.Models.DTOs.Auth
         public Gender? Gender { get; set; }
         public string? Address { get; set; }
         public UserRole Role { get; set; }
+        public string? PhotoUrl { get; set; }
+        public DateTime CreatedAt { get; set; }
 
         public static UserProfileDto FromEntity(User user) => new()
         {
@@ -21,7 +23,9 @@ namespace LibraryManagement.Models.DTOs.Auth
             Email = user.Email,
             Gender = user.Gender,
             Address = user.Address,
-            Role = user.Role
+            Role = user.Role,
+            PhotoUrl = user.PhotoUrl,
+            CreatedAt = user.CreatedAt
         };
     }
 }

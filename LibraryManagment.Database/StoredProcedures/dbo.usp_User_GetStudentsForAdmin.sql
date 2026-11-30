@@ -12,7 +12,7 @@ BEGIN
     DECLARE @Pattern NVARCHAR(102) = IIF(NULLIF(LTRIM(RTRIM(@Search)), N'') IS NULL, NULL, CONCAT(N'%', LTRIM(RTRIM(@Search)), N'%'));
 
     SELECT TOP (500)
-           u.Id, u.FullName, u.Mobile, u.Email, u.Gender, u.Address, u.IsActive, u.CreatedAt, u.UpdatedAt,
+           u.Id, u.FullName, u.Mobile, u.Email, u.Gender, u.Address, u.IsActive, u.PhotoUrl, u.CreatedAt, u.UpdatedAt,
            b.Id          AS BookingId,
            b.Status      AS BookingStatus,
            b.SeatLabel,

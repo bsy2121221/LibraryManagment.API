@@ -41,5 +41,12 @@ namespace LibraryManagement.API.Controllers.Admin
         {
             return Ok(await _feeService.MarkPaidAsync(User.GetUserId(), id, request.Note, cancellationToken));
         }
+
+        // Edit period on an unpaid fee; DueDate becomes PeriodEnd
+        [HttpPut("{id:int}/period")]
+        public async Task<ActionResult<FeeInvoiceDto>> UpdatePeriod(int id, UpdateFeePeriodRequest request, CancellationToken cancellationToken)
+        {
+            return Ok(await _feeService.UpdatePeriodAsync(User.GetUserId(), id, request, cancellationToken));
+        }
     }
 }

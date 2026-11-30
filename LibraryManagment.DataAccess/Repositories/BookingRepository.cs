@@ -187,5 +187,20 @@ namespace LibraryManagement.DataAccess.Repositories
                 throw appException;
             }
         }
+
+        public async Task<BookingDetails> UpdateDatesAsync(int userId, DateOnly startDate, DateOnly? endDate, CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            try
+            {
+                return await connection.QuerySingleAsync<BookingDetails>(new CommandDefinition(
+                    "dbo.usp_Booking_UpdateDates", new { UserId = userId, StartDate = startDate, EndDate = endDate },
+                    commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            }
+            catch (SqlException ex) when (ex.ToAppException() is { } appException)
+            {
+                throw appException;
+            }
+        }
     }
 }

@@ -11,6 +11,7 @@ namespace LibraryManagement.Models.Entities
         public BookingStatus Status { get; set; }
         public DateTime? HoldExpiresAt { get; set; }
         public DateOnly? StartDate { get; set; }
+        public DateOnly? EndDate { get; set; }
         public DateOnly? NextDueDate { get; set; }
         public bool HasOverdueFee { get; set; }
         public DateTime? ReleasedAt { get; set; }

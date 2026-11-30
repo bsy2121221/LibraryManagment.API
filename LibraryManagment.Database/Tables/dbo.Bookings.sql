@@ -7,13 +7,15 @@ CREATE TABLE dbo.Bookings
     Status           TINYINT           NOT NULL,
     HoldExpiresAt    DATETIME2(0)      NULL,
     StartDate        DATE              NULL,
+    EndDate          DATE              NULL,
     NextDueDate      DATE              NULL,
     ReleasedAt       DATETIME2(0)      NULL,
     ReleasedByUserId INT               NULL CONSTRAINT FK_Bookings_ReleasedBy REFERENCES dbo.Users (Id),
     ReleaseReason    NVARCHAR(500)     NULL,
     CreatedAt        DATETIME2(0)      NOT NULL CONSTRAINT DF_Bookings_CreatedAt DEFAULT (SYSUTCDATETIME()),
     UpdatedAt        DATETIME2(0)      NULL,
-    CONSTRAINT CK_Bookings_Status CHECK (Status IN (1, 2, 3, 4))
+    CONSTRAINT CK_Bookings_Status CHECK (Status IN (1, 2, 3, 4)),
+    CONSTRAINT CK_Bookings_Dates CHECK (EndDate IS NULL OR StartDate IS NULL OR EndDate >= StartDate)
 );
 GO
 

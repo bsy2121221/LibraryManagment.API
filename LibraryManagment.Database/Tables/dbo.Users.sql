@@ -11,6 +11,7 @@ CREATE TABLE dbo.Users
     Role             TINYINT           NOT NULL,
     IsMobileVerified BIT               NOT NULL CONSTRAINT DF_Users_IsMobileVerified DEFAULT (0),
     IsActive         BIT               NOT NULL CONSTRAINT DF_Users_IsActive DEFAULT (1),
+    PhotoUrl         NVARCHAR(500)     NULL,
     CreatedAt        DATETIME2(0)      NOT NULL CONSTRAINT DF_Users_CreatedAt DEFAULT (SYSUTCDATETIME()),
     UpdatedAt        DATETIME2(0)      NULL,
     CONSTRAINT CK_Users_Role CHECK (Role IN (1, 2)),

@@ -31,6 +31,7 @@ namespace LibraryManagement.Services.Extensions
             services.AddScoped<IBookingService, BookingService>();
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IStudentService, StudentService>();
+            services.AddScoped<IProfileService, ProfileService>();
             services.AddScoped<IFeeService, FeeService>();
             services.AddScoped<INotificationAdminService, NotificationAdminService>();
             services.AddScoped<IHomePageService, HomePageService>();
