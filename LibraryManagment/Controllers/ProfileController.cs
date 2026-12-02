@@ -11,7 +11,7 @@ namespace LibraryManagement.API.Controllers
 {
     [Route("api/profile")]
     [ApiController]
-    [Authorize(Roles = nameof(UserRole.Student))]
+    [Authorize(Roles = $"{nameof(UserRole.Student)},{nameof(UserRole.Admin)}")]
     public class ProfileController : ControllerBase
     {
         private readonly IProfileService _profileService;
@@ -39,6 +39,13 @@ namespace LibraryManagement.API.Controllers
             await using var stream = file.OpenReadStream();
             var userId = User.GetUserId();
             return Ok(await _profileService.UploadPhotoAsync(userId, userId, stream, file.FileName, file.Length, cancellationToken));
+        }
+
+        [HttpPost("change-password")]
+        public async Task<IActionResult> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+        {
+            await _profileService.ChangePasswordAsync(User.GetUserId(), request, cancellationToken);
+            return NoContent();
         }
     }
 }

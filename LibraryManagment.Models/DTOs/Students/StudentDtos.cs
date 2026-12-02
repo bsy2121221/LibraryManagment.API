@@ -162,7 +162,7 @@ namespace LibraryManagement.Models.DTOs.Students
         public DateOnly? EndDate { get; set; }
     }
 
-    // Student updates their own profile (mobile + gender are admin-only)
+    // Self-service profile update (mobile + gender stay admin-managed for students)
     public class UpdateOwnProfileRequest
     {
         [Required, StringLength(150, MinimumLength = 2)]
@@ -171,7 +171,8 @@ namespace LibraryManagement.Models.DTOs.Students
         [EmailAddress, StringLength(256)]
         public string? Email { get; set; }
 
-        [Required, StringLength(500, MinimumLength = 5)]
-        public string Address { get; set; } = string.Empty;
+        // Required for students (enforced in ProfileService); optional for admins
+        [StringLength(500)]
+        public string? Address { get; set; }
     }
 }
