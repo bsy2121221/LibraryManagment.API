@@ -66,5 +66,52 @@ namespace LibraryManagement.DataAccess.Repositories
                 "dbo.usp_Payment_MarkFailed", parameters,
                 commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
         }
+
+        public async Task<int> CreateQrAsync(Payment payment, CancellationToken cancellationToken = default)
+        {
+            var parameters = new
+            {
+                payment.UserId,
+                payment.BookingId,
+                payment.FeeInvoiceId,
+                payment.Gateway,
+                payment.GatewayOrderId,
+                payment.Amount,
+                payment.Currency,
+                payment.QrImageUrl,
+                payment.QrCloseBy
+            };
+
+            using var connection = _dbContext.CreateConnection();
+            return await connection.ExecuteScalarAsync<int>(new CommandDefinition(
+                "dbo.usp_Payment_CreateQr", parameters,
+                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+        }
+
+        public async Task<IReadOnlyList<Payment>> GetOpenQrCodesAsync(int bookingId, int? feeInvoiceId, CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            var rows = await connection.QueryAsync<Payment>(new CommandDefinition(
+                "dbo.usp_Payment_GetOpenQrCodes", new { BookingId = bookingId, FeeInvoiceId = feeInvoiceId },
+                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            return rows.AsList();
+        }
+
+        public async Task<IReadOnlyList<Payment>> GetQrCodesToCloseAsync(CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            var rows = await connection.QueryAsync<Payment>(new CommandDefinition(
+                "dbo.usp_Payment_GetQrCodesToClose",
+                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+            return rows.AsList();
+        }
+
+        public async Task MarkQrClosedAsync(string qrCodeId, string reason, CancellationToken cancellationToken = default)
+        {
+            using var connection = _dbContext.CreateConnection();
+            await connection.ExecuteAsync(new CommandDefinition(
+                "dbo.usp_Payment_MarkQrClosed", new { GatewayOrderId = qrCodeId, Reason = reason },
+                commandType: CommandType.StoredProcedure, cancellationToken: cancellationToken));
+        }
     }
 }

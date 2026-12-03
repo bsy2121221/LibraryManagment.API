@@ -16,11 +16,13 @@ namespace LibraryManagement.API.Controllers
     {
         private readonly IFeeService _feeService;
         private readonly IPaymentService _paymentService;
+        private readonly IUpiQrPaymentService _qrService;
 
-        public FeesController(IFeeService feeService, IPaymentService paymentService)
+        public FeesController(IFeeService feeService, IPaymentService paymentService, IUpiQrPaymentService qrService)
         {
             _feeService = feeService;
             _paymentService = paymentService;
+            _qrService = qrService;
         }
 
         [HttpGet("me")]
@@ -41,6 +43,14 @@ namespace LibraryManagement.API.Controllers
         public async Task<ActionResult<PaymentOrderDto>> CreatePaymentOrder(int id, CancellationToken cancellationToken)
         {
             return Ok(await _paymentService.CreateFeeOrderAsync(User.GetUserId(), id, cancellationToken));
+        }
+
+        // Alternative to the checkout: a single-use UPI QR code for the exact fee amount
+        // (poll GET /api/payments/qr/{qrCodeId}/status while it is shown)
+        [HttpPost("{id:int}/qr-code")]
+        public async Task<ActionResult<UpiQrCodeDto>> CreateQrCode(int id, CancellationToken cancellationToken)
+        {
+            return Ok(await _qrService.CreateFeeQrAsync(User.GetUserId(), id, cancellationToken));
         }
     }
 }

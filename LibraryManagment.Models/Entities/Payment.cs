@@ -17,5 +17,11 @@ namespace LibraryManagement.Models.Entities
         public string? FailureReason { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
+
+        // PaymentMethods.Checkout or PaymentMethods.UpiQr. For UpiQr, GatewayOrderId is the Razorpay qr_code_id.
+        public string Method { get; set; } = PaymentMethods.Checkout;
+        public string? QrImageUrl { get; set; }
+        public DateTime? QrCloseBy { get; set; }
+        public DateTime? QrClosedAt { get; set; }
     }
 }

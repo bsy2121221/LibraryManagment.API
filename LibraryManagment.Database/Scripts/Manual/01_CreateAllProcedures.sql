@@ -161,6 +161,23 @@ DROP PROCEDURE IF EXISTS dbo.usp_Payment_MarkFailed;
 GO
 :r $(DbProjectPath)\StoredProcedures\dbo.usp_Payment_MarkFailed.sql
 GO
+-- Razorpay dynamic UPI QR codes
+DROP PROCEDURE IF EXISTS dbo.usp_Payment_CreateQr;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_Payment_CreateQr.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_Payment_GetOpenQrCodes;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_Payment_GetOpenQrCodes.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_Payment_GetQrCodesToClose;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_Payment_GetQrCodesToClose.sql
+GO
+DROP PROCEDURE IF EXISTS dbo.usp_Payment_MarkQrClosed;
+GO
+:r $(DbProjectPath)\StoredProcedures\dbo.usp_Payment_MarkQrClosed.sql
+GO
 
 -- Step 3: student management and settings
 DROP PROCEDURE IF EXISTS dbo.usp_User_GetStudentsForAdmin;

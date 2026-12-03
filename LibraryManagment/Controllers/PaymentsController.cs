@@ -12,10 +12,12 @@ namespace LibraryManagement.API.Controllers
     public class PaymentsController : ControllerBase
     {
         private readonly IPaymentService _paymentService;
+        private readonly IUpiQrPaymentService _qrService;
 
-        public PaymentsController(IPaymentService paymentService)
+        public PaymentsController(IPaymentService paymentService, IUpiQrPaymentService qrService)
         {
             _paymentService = paymentService;
+            _qrService = qrService;
         }
 
         // Checkout succeeded: verify the signature and confirm the booking
@@ -35,9 +37,27 @@ namespace LibraryManagement.API.Controllers
             return NoContent();
         }
 
+        // UPI QR code status, polled every few seconds while the QR code is on screen
+        [HttpGet("qr/{qrCodeId}/status")]
+        [Authorize(Roles = nameof(UserRole.Student))]
+        public async Task<ActionResult<QrPaymentStatusDto>> QrStatus(string qrCodeId, CancellationToken cancellationToken)
+        {
+            return Ok(await _qrService.GetQrStatusAsync(User.GetUserId(), qrCodeId, cancellationToken));
+        }
+
+        // Payment:Provider = Mock only (404 otherwise): pretend the QR code was scanned and paid
+        [HttpPost("qr/{qrCodeId}/mock-pay")]
+        [Authorize(Roles = nameof(UserRole.Student))]
+        public async Task<ActionResult<QrPaymentStatusDto>> MockPayQr(string qrCodeId, CancellationToken cancellationToken)
+        {
+            return Ok(await _qrService.MockPayAsync(User.GetUserId(), qrCodeId, cancellationToken));
+        }
+
         // Razorpay dashboard -> Webhooks: point it at https://<api>/api/payments/razorpay/webhook
-        // with events payment.captured, payment.failed, order.paid and the WebhookSecret from appsettings.
+        // (or the alias /api/webhooks/razorpay) with events payment.captured, payment.failed, order.paid,
+        // qr_code.credited, qr_code.closed and the WebhookSecret from appsettings.
         [HttpPost("razorpay/webhook")]
+        [HttpPost("/api/webhooks/razorpay")]
         [AllowAnonymous]
         public async Task<IActionResult> RazorpayWebhook(CancellationToken cancellationToken)
         {

@@ -21,6 +21,7 @@ namespace LibraryManagement.Services.Services
         private readonly IUserRepository _userRepository;
         private readonly IFeeRepository _feeRepository;
         private readonly ISettingsService _settingsService;
+        private readonly IUpiQrPaymentService _qrService;
         private readonly PaymentOptions _options;
         private readonly TimeProvider _timeProvider;
         private readonly ILogger<PaymentService> _logger;
@@ -32,6 +33,7 @@ namespace LibraryManagement.Services.Services
             IUserRepository userRepository,
             IFeeRepository feeRepository,
             ISettingsService settingsService,
+            IUpiQrPaymentService qrService,
             IOptions<PaymentOptions> options,
             TimeProvider timeProvider,
             ILogger<PaymentService> logger)
@@ -42,6 +44,7 @@ namespace LibraryManagement.Services.Services
             _userRepository = userRepository;
             _feeRepository = feeRepository;
             _settingsService = settingsService;
+            _qrService = qrService;
             _options = options.Value;
             _timeProvider = timeProvider;
             _logger = logger;
@@ -183,6 +186,9 @@ namespace LibraryManagement.Services.Services
             var (outcome, bookingId) = await _bookingRepository.ConfirmPaymentAsync(request.OrderId, request.PaymentId, raw, cancellationToken);
             LogOutcome(outcome, payment.GatewayOrderId, bookingId);
 
+            // Paid through the UPI app checkout: close any QR code still open for the same seat / fee
+            await _qrService.OnPaymentConfirmedAsync(payment, outcome, cancellationToken);
+
             var booking = await _bookingRepository.GetByIdAsync(bookingId, cancellationToken);
             return new PaymentResultDto
             {
@@ -219,6 +225,13 @@ namespace LibraryManagement.Services.Services
             var root = document.RootElement;
             var eventName = root.TryGetProperty("event", out var e) ? e.GetString() : null;
 
+            // Dynamic UPI QR codes: payload.qr_code.entity = { id, close_reason, payments_amount_received, notes, ... }
+            if (eventName is "qr_code.credited" or "qr_code.closed")
+            {
+                await HandleQrWebhookAsync(eventName, root, payload, cancellationToken);
+                return;
+            }
+
             // payload.payment.entity holds { id, order_id, error_description, ... } for payment events
             if (!root.TryGetProperty("payload", out var body)
                 || !body.TryGetProperty("payment", out var paymentElement)
@@ -228,9 +241,11 @@ namespace LibraryManagement.Services.Services
                 return;
             }
 
-            var orderId = entity.TryGetProperty("order_id", out var o) ? o.GetString() : null;
+            var orderId = entity.TryGetProperty("order_id", out var o) && o.ValueKind == JsonValueKind.String ? o.GetString() : null;
             var paymentId = entity.TryGetProperty("id", out var p) ? p.GetString() : null;
-            if (string.IsNullOrEmpty(orderId) || await _paymentRepository.GetByOrderIdAsync(orderId, cancellationToken) is null)
+            // QR code payments have no order_id: they are confirmed by qr_code.credited (and by the status polling)
+            var knownPayment = string.IsNullOrEmpty(orderId) ? null : await _paymentRepository.GetByOrderIdAsync(orderId, cancellationToken);
+            if (string.IsNullOrEmpty(orderId) || knownPayment is null)
             {
                 _logger.LogInformation("Ignoring payment webhook {Event} for unknown order {OrderId}", eventName, orderId);
                 return;
@@ -242,6 +257,7 @@ namespace LibraryManagement.Services.Services
                 case "order.paid":
                     var (outcome, bookingId) = await _bookingRepository.ConfirmPaymentAsync(orderId, paymentId ?? string.Empty, payload, cancellationToken);
                     LogOutcome(outcome, orderId, bookingId);
+                    await _qrService.OnPaymentConfirmedAsync(knownPayment, outcome, cancellationToken);
                     break;
 
                 case "payment.failed":
@@ -252,6 +268,47 @@ namespace LibraryManagement.Services.Services
                 default:
                     _logger.LogInformation("Ignoring payment webhook {Event}", eventName);
                     break;
+            }
+        }
+
+        private async Task HandleQrWebhookAsync(string eventName, JsonElement root, string payload, CancellationToken cancellationToken)
+        {
+            if (!root.TryGetProperty("payload", out var body)
+                || !body.TryGetProperty("qr_code", out var qrElement)
+                || !qrElement.TryGetProperty("entity", out var qrEntity)
+                || !qrEntity.TryGetProperty("id", out var qrIdElement)
+                || qrIdElement.GetString() is not { Length: > 0 } qrCodeId)
+            {
+                _logger.LogInformation("Ignoring payment webhook {Event} without a QR code entity", eventName);
+                return;
+            }
+
+            if (eventName == "qr_code.credited")
+            {
+                var paymentId = body.TryGetProperty("payment", out var paymentElement)
+                                && paymentElement.TryGetProperty("entity", out var paymentEntity)
+                                && paymentEntity.TryGetProperty("id", out var idElement)
+                    ? idElement.GetString()
+                    : null;
+                if (string.IsNullOrEmpty(paymentId))
+                {
+                    _logger.LogWarning("qr_code.credited for {QrCodeId} has no payment id; the status check will pick it up", qrCodeId);
+                    return;
+                }
+                await _qrService.HandleQrCreditedAsync(qrCodeId, paymentId, payload, cancellationToken);
+                return;
+            }
+
+            var closeReason = qrEntity.TryGetProperty("close_reason", out var reasonElement) && reasonElement.ValueKind == JsonValueKind.String
+                ? reasonElement.GetString()
+                : null;
+            var received = qrEntity.TryGetProperty("payments_amount_received", out var receivedElement)
+                           && receivedElement.ValueKind == JsonValueKind.Number
+                ? receivedElement.GetInt64()
+                : 0;
+            if (received == 0)
+            {
+                await _qrService.HandleQrClosedAsync(qrCodeId, closeReason, cancellationToken);
             }
         }
 

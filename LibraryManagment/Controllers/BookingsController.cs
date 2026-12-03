@@ -16,11 +16,13 @@ namespace LibraryManagement.API.Controllers
     {
         private readonly IBookingService _bookingService;
         private readonly IPaymentService _paymentService;
+        private readonly IUpiQrPaymentService _qrService;
 
-        public BookingsController(IBookingService bookingService, IPaymentService paymentService)
+        public BookingsController(IBookingService bookingService, IPaymentService paymentService, IUpiQrPaymentService qrService)
         {
             _bookingService = bookingService;
             _paymentService = paymentService;
+            _qrService = qrService;
         }
 
         // Holds the seat for SeatHoldMinutes (7 by default) so the student can pay
@@ -51,6 +53,21 @@ namespace LibraryManagement.API.Controllers
         public async Task<ActionResult<PaymentOrderDto>> CreatePaymentOrder(int id, CancellationToken cancellationToken)
         {
             return Ok(await _paymentService.CreateBookingOrderAsync(User.GetUserId(), id, cancellationToken));
+        }
+
+        // Alternative to the checkout: a single-use UPI QR code for the exact first-month fee.
+        // Closes when the seat hold ends (409 when less than about 2 minutes are left).
+        [HttpPost("{id:int}/qr-code")]
+        public async Task<ActionResult<UpiQrCodeDto>> CreateQrCode(int id, CancellationToken cancellationToken)
+        {
+            return Ok(await _qrService.CreateBookingQrAsync(User.GetUserId(), id, cancellationToken));
+        }
+
+        // Polled every few seconds while the QR code is on screen (qrCodeId = that QR code, optional)
+        [HttpGet("{id:int}/status")]
+        public async Task<ActionResult<BookingPaymentStatusDto>> Status(int id, [FromQuery] string? qrCodeId, CancellationToken cancellationToken)
+        {
+            return Ok(await _qrService.GetBookingStatusAsync(User.GetUserId(), id, qrCodeId, cancellationToken));
         }
     }
 }

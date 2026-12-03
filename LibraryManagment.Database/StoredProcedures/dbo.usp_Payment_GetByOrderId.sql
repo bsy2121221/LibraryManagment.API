@@ -5,7 +5,7 @@ BEGIN
     SET NOCOUNT ON;
 
     SELECT Id, UserId, BookingId, FeeInvoiceId, Gateway, GatewayOrderId, GatewayPaymentId, Amount, Currency,
-           Status, FailureReason, CreatedAt, UpdatedAt
+           Status, FailureReason, CreatedAt, UpdatedAt, Method, QrImageUrl, QrCloseBy, QrClosedAt
     FROM dbo.Payments
     WHERE GatewayOrderId = @GatewayOrderId;
 END

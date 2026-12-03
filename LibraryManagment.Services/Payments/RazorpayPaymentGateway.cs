@@ -67,6 +67,85 @@ namespace LibraryManagement.Services.Payments
             return new GatewayOrder(order.Id, order.Amount, order.Currency);
         }
 
+        // https://razorpay.com/docs/api/qr-codes/create/
+        public async Task<GatewayQrCode> CreateUpiQrCodeAsync(long amountInPaise, string name, string description, DateTime closeByUtc,
+            IDictionary<string, string> notes, CancellationToken cancellationToken = default)
+        {
+            if (amountInPaise < MinimumAmountInPaise)
+            {
+                throw new BadRequestException($"Payment amount must be at least {MinimumAmountInPaise} paise.");
+            }
+
+            var request = new RazorpayQrRequest(
+                Type: "upi_qr",
+                Name: Truncate(name, 50),
+                Usage: "single_use",
+                FixedAmount: true,
+                PaymentAmount: amountInPaise,
+                Description: Truncate(description, 250),
+                CloseBy: new DateTimeOffset(DateTime.SpecifyKind(closeByUtc, DateTimeKind.Utc)).ToUnixTimeSeconds(),
+                Notes: notes);
+            using var response = await _httpClient.PostAsJsonAsync("payments/qr_codes", request, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogError("Razorpay QR code creation failed with {StatusCode}: {Body}", (int)response.StatusCode, body);
+
+                if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                {
+                    throw new UnauthorizedException("Razorpay authentication failed. Check RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET.");
+                }
+
+                throw new InvalidOperationException($"Razorpay QR code creation failed ({(int)response.StatusCode}).");
+            }
+
+            var qr = await response.Content.ReadFromJsonAsync<RazorpayQrResponse>(cancellationToken)
+                ?? throw new InvalidOperationException("Razorpay returned an empty QR code.");
+            var closeBy = qr.CloseBy is > 0 ? DateTimeOffset.FromUnixTimeSeconds(qr.CloseBy.Value).UtcDateTime : closeByUtc;
+            return new GatewayQrCode(qr.Id, qr.ImageUrl, qr.PaymentAmount ?? amountInPaise, closeBy);
+        }
+
+        // https://razorpay.com/docs/api/qr-codes/fetch-payments/
+        public async Task<string?> GetCapturedQrPaymentIdAsync(string qrCodeId, CancellationToken cancellationToken = default)
+        {
+            using var response = await _httpClient.GetAsync($"payments/qr_codes/{Uri.EscapeDataString(qrCodeId)}/payments", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken);
+                _logger.LogWarning("Razorpay QR payments fetch for {QrCodeId} failed with {StatusCode}: {Body}",
+                    qrCodeId, (int)response.StatusCode, body);
+                return null;
+            }
+
+            var payments = await response.Content.ReadFromJsonAsync<RazorpayCollection<RazorpayPaymentItem>>(cancellationToken);
+            return payments?.Items?.FirstOrDefault(p => p.Status == "captured")?.Id;
+        }
+
+        // https://razorpay.com/docs/api/qr-codes/close/
+        public async Task<bool> CloseUpiQrCodeAsync(string qrCodeId, CancellationToken cancellationToken = default)
+        {
+            using var response = await _httpClient.PostAsync($"payments/qr_codes/{Uri.EscapeDataString(qrCodeId)}/close", null, cancellationToken);
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            // 400 = already closed (paid, expired or closed earlier): nothing left to do
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                _logger.LogInformation("Razorpay QR code {QrCodeId} was already closed: {Body}", qrCodeId, body);
+                return true;
+            }
+
+            _logger.LogWarning("Razorpay QR code {QrCodeId} close failed with {StatusCode}: {Body}", qrCodeId, (int)response.StatusCode, body);
+            return false;
+        }
+
+        private static string Truncate(string value, int maxLength)
+            => value.Length <= maxLength ? value : value[..maxLength];
+
         // signature = HMAC_SHA256(order_id + "|" + payment_id, key_secret) as hex
         public bool VerifyPaymentSignature(string orderId, string paymentId, string signature)
             => SignatureMatches($"{orderId}|{paymentId}", _options.KeySecret, signature);
@@ -105,5 +184,28 @@ namespace LibraryManagement.Services.Payments
             [property: JsonPropertyName("id")] string Id,
             [property: JsonPropertyName("amount")] long Amount,
             [property: JsonPropertyName("currency")] string Currency);
+
+        private sealed record RazorpayQrRequest(
+            [property: JsonPropertyName("type")] string Type,
+            [property: JsonPropertyName("name")] string Name,
+            [property: JsonPropertyName("usage")] string Usage,
+            [property: JsonPropertyName("fixed_amount")] bool FixedAmount,
+            [property: JsonPropertyName("payment_amount")] long PaymentAmount,
+            [property: JsonPropertyName("description")] string Description,
+            [property: JsonPropertyName("close_by")] long CloseBy,
+            [property: JsonPropertyName("notes")] IDictionary<string, string> Notes);
+
+        private sealed record RazorpayQrResponse(
+            [property: JsonPropertyName("id")] string Id,
+            [property: JsonPropertyName("image_url")] string? ImageUrl,
+            [property: JsonPropertyName("payment_amount")] long? PaymentAmount,
+            [property: JsonPropertyName("close_by")] long? CloseBy);
+
+        private sealed record RazorpayCollection<T>(
+            [property: JsonPropertyName("items")] List<T>? Items);
+
+        private sealed record RazorpayPaymentItem(
+            [property: JsonPropertyName("id")] string Id,
+            [property: JsonPropertyName("status")] string? Status);
     }
 }
